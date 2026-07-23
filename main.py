@@ -2,7 +2,6 @@ import logging
 import datetime
 from telegram import Update
 from telegram.ext import ApplicationBuilder, ContextTypes, CommandHandler
-from apscheduler.schedulers.asyncio import AsyncIOScheduler  # Планировщик задач
 
 # 1. Настройка логирования
 logging.basicConfig(
@@ -17,7 +16,7 @@ TOKEN = "8963564857:AAH3rLETsdnUCqRlHaU8DikNY2Tsfqrkfkg"
 CHAT_ID = -1004497685950
 
 
-# Функция отправки времени
+# Функция отправки времени (для авто-рассылки и команды)
 async def send_time_message(context: ContextTypes.DEFAULT_TYPE, chat_id: int):
     now = datetime.datetime.now()
     time_str = now.strftime("%H:%M")
@@ -27,7 +26,7 @@ async def send_time_message(context: ContextTypes.DEFAULT_TYPE, chat_id: int):
     await context.bot.send_message(chat_id=chat_id, text=response_text, parse_mode='Markdown')
 
 
-# Автоматическая задача, которая срабатывает каждый час
+# Задача для планировщика (вызывается каждый час)
 async def hourly_job(context: ContextTypes.DEFAULT_TYPE):
     await send_time_message(context, CHAT_ID)
 
@@ -49,21 +48,22 @@ async def oclock_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(response_text, parse_mode='Markdown')
 
 
+# Функция, которая настраивает периодические задачи при запуске бота
+async def post_init(application):
+    # Интервал 3600 секунд = 1 час (первый запуск через 10 секунд после старта)
+    application.job_queue.run_repeating(hourly_job, interval=3600, first=10)
+
+
 # Главная функция запуска
 if __name__ == '__main__':
     print("Бот запускается...")
     
-    application = ApplicationBuilder().token(TOKEN).build()
+    application = ApplicationBuilder().token(TOKEN).post_init(post_init).build()
 
     # Добавляем обработчики команд
     application.add_handler(CommandHandler('start', start_command))
     application.add_handler(CommandHandler('oclock', oclock_command))
 
-    # Настраиваем планировщик на отправку каждый час
-    scheduler = AsyncIOScheduler()
-    scheduler.add_job(hourly_job, 'interval', hours=1, args=[application])
-    scheduler.start()
-
-    print("Бот работает и планировщик запущен!")
+    print("Бот работает!")
     application.run_polling()
     
