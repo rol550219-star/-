@@ -1,67 +1,69 @@
-import os
 import logging
 import datetime
-import pytz  # Для корректной работы с часовыми поясами
-
 from telegram import Update
 from telegram.ext import ApplicationBuilder, ContextTypes, CommandHandler
+from apscheduler.schedulers.asyncio import AsyncIOScheduler  # Планировщик задач
 
-# 1. Настройка логирования (помогает видеть ошибки в консоли Render)
+# 1. Настройка логирования
 logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     level=logging.INFO
 )
 
-# ==========================================================
-# 2. ВАЖНО: Вставьте свой токен бота сюда!
-# Например: TOKEN = "123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ"
-# ==========================================================
+# Твой токен бота
 TOKEN = "8963564857:AAH3rLETsdnUCqRlHaU8DikNY2Tsfqrkfkg"
 
+# ID твоего чата для автоматической рассылки
+CHAT_ID = -1004497685950
 
-# 3. Функция, которая обрабатывает команду /start
+
+# Функция отправки времени
+async def send_time_message(context: ContextTypes.DEFAULT_TYPE, chat_id: int):
+    now = datetime.datetime.now()
+    time_str = now.strftime("%H:%M")
+    date_str = now.strftime("%d.%m.%Y")
+
+    response_text = f"🕒 Автоматическое время (Каждый час): **{time_str}**\n📅 Дата: {date_str}"
+    await context.bot.send_message(chat_id=chat_id, text=response_text, parse_mode='Markdown')
+
+
+# Автоматическая задача, которая срабатывает каждый час
+async def hourly_job(context: ContextTypes.DEFAULT_TYPE):
+    await send_time_message(context, CHAT_ID)
+
+
+# Команда /start
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "Привет! Я O-clock-bot. Чтобы узнать точное время, напиши /oclock.\n\n"
-        "Hi! I am O-clock-bot. To get the exact time, write /oclock."
+        "Привет! Я O-clock-bot. Я умею присылать время сам каждый час или по команде /oclock."
     )
 
-# 4. Функция, которая обрабатывает команду /oclock (основная функция)
-async def oclock_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    # Указываем часовой пояс (Киев)
-    kyiv_tz = pytz.timezone('Europe/Kiev')
-    
-    # Получаем текущее время в этом поясе
-    now = datetime.datetime.now(kyiv_tz)
-    
-    # Форматируем время в удобный вид (Часы:Минуты)
-    time_str = now.strftime("%H:%M")
-    date_str = now.strftime("%d.%m.%Y") # Добавим еще дату для красоты
 
-    # Отправляем сообщение
-    response_text = f"🕒 Точное время / Exact time (Kyiv): **{time_str}**\n📅 Дата / Date: {date_str}"
-    
+# Команда /oclock
+async def oclock_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    now = datetime.datetime.now()
+    time_str = now.strftime("%H:%M")
+    date_str = now.strftime("%d.%m.%Y")
+
+    response_text = f"🕒 Точное время: **{time_str}**\n📅 Дата: {date_str}"
     await update.message.reply_text(response_text, parse_mode='Markdown')
 
 
-# 5. Основная функция запуска бота
+# Главная функция запуска
 if __name__ == '__main__':
-    # Проверяем, есть ли токен
-    if TOKEN == "ВАШ_ТОКЕН_ОТ_БОТФАТЕРА_СЮДА":
-        print("❌ ОШИБКА: Пожалуйста, вставьте свой BOT_TOKEN в файл main.py!")
-    else:
-        print("Бот запускается...")
-        
-        # Создаем application
-        application = ApplicationBuilder().token(TOKEN).build()
+    print("Бот запускается...")
+    
+    application = ApplicationBuilder().token(TOKEN).build()
 
-        # Добавляем обработчики команд
-        start_handler = CommandHandler('start', start_command)
-        oclock_handler = CommandHandler('oclock', oclock_command)
+    # Добавляем обработчики команд
+    application.add_handler(CommandHandler('start', start_command))
+    application.add_handler(CommandHandler('oclock', oclock_command))
 
-        application.add_handler(start_handler)
-        application.add_handler(oclock_handler)
+    # Настраиваем планировщик на отправку каждый час
+    scheduler = AsyncIOScheduler()
+    scheduler.add_job(hourly_job, 'interval', hours=1, args=[application])
+    scheduler.start()
 
-        # Запускаем бота
-        print("Бот работает!")
-        application.run_polling()
+    print("Бот работает и планировщик запущен!")
+    application.run_polling()
+    
