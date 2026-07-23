@@ -16,7 +16,7 @@ logging.basicConfig(
 # 2. ВАЖНО: Вставьте свой токен бота сюда!
 # Например: TOKEN = "123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ"
 # ==========================================================
-TOKEN = "ВАШ_ТОКЕН_ОТ_БОТФАТЕРА_СЮДА"
+TOKEN = "8963564857:AAH3rLETsdnUCqRlHaU8DikNY2Tsfqrkfkg"
 
 
 # 3. Функция, которая обрабатывает команду /start
